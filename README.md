@@ -134,7 +134,7 @@ if dns.checkDomain(subDomain):
 
 # 5. CLI
 
-可以从 [GitHub Releases](https://github.com/lanyi1998/DNSlog-GO/releases) 下载适合当前操作系统的 CLI：`dnslog-cli-macos.zip`、`dnslog-cli-linux.zip` 或 `dnslog-cli-windows.zip`（均为 amd64）。解压后得到 `dnslog-cli`（Windows 为 `dnslog-cli.exe`），将其所在目录加入 `PATH` 后即可使用。
+可以从 [GitHub Releases](https://github.com/lanyi1998/DNSlog-GO/releases) 下载适合当前操作系统的 CLI：`dnslog-cli-macos.zip`、`dnslog-cli-macos-arm64.zip`、`dnslog-cli-linux.zip` 或 `dnslog-cli-windows.zip`（除 macos-arm64 外均为 amd64；Apple Silicon 请下载 `dnslog-cli-macos-arm64.zip`）。解压后得到 `dnslog-cli`（Windows 为 `dnslog-cli.exe`），将其所在目录加入 `PATH` 后即可使用。
 
 构建 CLI：
 
@@ -212,7 +212,7 @@ cp -R skills/dnslog-go ~/.codex/skills/dnslog-go
 
 1. 安装 CLI，按优先级任选一种：
    - 如果有 Go 环境：go install github.com/lanyi1998/DNSlog-GO/cmd/dnslog-cli@latest，并确认 $(go env GOPATH)/bin 在 PATH 中。
-   - 如果没有 Go 环境：从 https://github.com/lanyi1998/DNSlog-GO/releases 下载对应系统的 dnslog-cli-macos.zip / dnslog-cli-linux.zip / dnslog-cli-windows.zip（amd64），解压得到 dnslog-cli（Windows 为 dnslog-cli.exe），放入 PATH 中的目录。
+   - 如果没有 Go 环境：从 https://github.com/lanyi1998/DNSlog-GO/releases 下载对应系统的 dnslog-cli-macos.zip / dnslog-cli-macos-arm64.zip / dnslog-cli-linux.zip / dnslog-cli-windows.zip，解压得到 dnslog-cli（Windows 为 dnslog-cli.exe），放入 PATH 中的目录。
    - 如果以上都不行：clone https://github.com/lanyi1998/DNSlog-GO ，执行 make build-cli，使用 ./build/dnslog-cli。
    安装完成后执行 dnslog-cli help 确认命令可用。
 

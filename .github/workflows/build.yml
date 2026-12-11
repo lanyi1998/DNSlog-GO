@@ -43,9 +43,11 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             ./build/dnslog-macos.zip
+            ./build/dnslog-macos-arm64.zip
             ./build/dnslog-linux.zip
             ./build/dnslog-windows.zip
             ./build/dnslog-cli-macos.zip
+            ./build/dnslog-cli-macos-arm64.zip
             ./build/dnslog-cli-linux.zip
             ./build/dnslog-cli-windows.zip
         env:

@@ -5,23 +5,28 @@ cd "$(dirname "$0")"
 mkdir -p build
 
 build_archive() {
-    local os="$1" target="$2" binary="$3" archive="$4"
-    shift 4
+    local os="$1" arch="$2" target="$3" binary="$4" archive="$5"
+    shift 5
 
     mkdir -p "$(dirname "$binary")"
-    env CGO_ENABLED=0 GOOS="$os" GOARCH=amd64 go build -o "$binary" "./cmd/$target"
+    env CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -o "$binary" "./cmd/$target"
     rm -f "$archive"
     zip -j "$archive" "$binary" "$@"
 }
 
-for platform in macos linux windows; do
-    os="$platform"
+for target in macos-arm64 macos-amd64 linux-amd64 windows-amd64; do
+    os="${target%%-*}"
+    arch="${target##*-}"
+    label="$os"
     suffix=""
-    case "$platform" in
-        macos) os=darwin ;;
-        windows) suffix=.exe ;;
-    esac
 
-    build_archive "$os" server "build/dnslog-$platform$suffix" "build/dnslog-$platform.zip" config.yaml
-    build_archive "$os" dnslog-cli "build/cli-$platform/dnslog-cli$suffix" "build/dnslog-cli-$platform.zip"
+    case "$os" in
+        macos) os=darwin ;;
+        windows) os=windows; suffix=.exe ;;
+    esac
+    # amd64 保持原有文件名，arm64 追加后缀
+    [ "$arch" = amd64 ] || label="$label-$arch"
+
+    build_archive "$os" "$arch" server "build/dnslog-$label$suffix" "build/dnslog-$label.zip" config.yaml
+    build_archive "$os" "$arch" dnslog-cli "build/cli-$label/dnslog-cli$suffix" "build/dnslog-cli-$label.zip"
 done
