@@ -69,7 +69,32 @@ Dns:
     'www': '1.1.1.1'
 ```
 
-# 4.启动对应系统的客户端
+# 4.Agent 接入
+
+把下面的提示词整段复制发给你的 Agent（Codex、Claude Code、Cursor 等），它会自动安装 CLI 和 Skill，并引导你在本地完成 token 配置。token 始终留在你自己的终端里，不会进入对话内容。
+
+````text
+帮我接入 DNSlog-GO：安装 dnslog-cli 与 dnslog-go Agent Skill，并引导我完成 token 配置。按下面步骤执行。
+
+1. 安装 CLI，按优先级任选一种：
+   - 如果有 Go 环境：go install github.com/lanyi1998/DNSlog-GO/cmd/dnslog-cli@latest，并确认 $(go env GOPATH)/bin 在 PATH 中。
+   - 如果没有 Go 环境：从 https://github.com/lanyi1998/DNSlog-GO/releases 下载对应系统的 dnslog-cli-macos.zip / dnslog-cli-macos-arm64.zip / dnslog-cli-linux.zip / dnslog-cli-windows.zip，解压得到 dnslog-cli（Windows 为 dnslog-cli.exe），放入 PATH 中的目录。
+   - 如果以上都不行：clone https://github.com/lanyi1998/DNSlog-GO ，执行 make build-cli，使用 ./build/dnslog-cli。
+   安装完成后执行 dnslog-cli help 确认命令可用。
+
+2. 安装 Skill：把仓库里的 skills/dnslog-go 目录复制到你的 skill 目录，例如 Codex 为 ~/.codex/skills/dnslog-go，Claude Code 为 ~/.claude/skills/dnslog-go，需要包含 SKILL.md 和 agents/ 子目录。如果已经在源码仓库中，直接 cp -R skills/dnslog-go <skill 目录>/dnslog-go。
+
+3. 引导我配置凭据。不要让我把 token 粘贴到对话里，也不要读取、打印或总结 token 和配置文件内容：
+   - 先问我 DNSlog-GO 的服务地址（例如 http://1.1.1.1:8000）和 token。
+   - 让我自己在终端执行：dnslog-cli config set --url "<服务地址>" --token "<TOKEN>"；或者让我自己设置环境变量 DNSLOG_BASE_URL 与 DNSLOG_TOKEN（优先级高于配置文件）。
+   - 我说配置完成后，你执行一次 dnslog-cli verify-token，把返回的子域名告诉我。
+
+4. 最后给一份简短总结：CLI 的安装路径、Skill 的安装路径、当前生效的配置来源（环境变量还是配置文件，不要显示 token 值），以及一条示例用法，例如 dnslog-cli random-domain。
+````
+
+Agent 完成接入后，你可以直接说「用 $dnslog-go 生成一个 DNS 回连域名并等待回显」，它会调用 CLI 完成生成域名、轮询 DNS/HTTP 回显、清理记录等操作。
+
+# 5.启动对应系统的客户端
 
 **注意服务端重启以后，如果修改了用户对应子域名，必须清空一下浏览器中的localStorage,否则会获取不到数据**
 
@@ -132,7 +157,7 @@ if dns.checkDomain(subDomain):
     print("存在FastJosn")
 ```
 
-# 5. CLI
+# 6.CLI
 
 可以从 [GitHub Releases](https://github.com/lanyi1998/DNSlog-GO/releases) 下载适合当前操作系统的 CLI：`dnslog-cli-macos.zip`、`dnslog-cli-macos-arm64.zip`、`dnslog-cli-linux.zip` 或 `dnslog-cli-windows.zip`（除 macos-arm64 外均为 amd64；Apple Silicon 请下载 `dnslog-cli-macos-arm64.zip`）。解压后得到 `dnslog-cli`（Windows 为 `dnslog-cli.exe`），将其所在目录加入 `PATH` 后即可使用。
 
@@ -182,7 +207,7 @@ export DNSLOG_TOKEN="admin"
 
 除帮助信息外，CLI 的标准输出均为 JSON，错误写入标准错误，适合 Agent 调用。
 
-# 6. Agent Skill
+# 7.Agent Skill
 
 仓库提供了可配合 CLI 使用的 Agent Skill：[skills/dnslog-go](skills/dnslog-go)。Skill 不保存或接收 token，CLI 会自动从环境变量或用户配置文件读取凭据。
 
@@ -203,32 +228,7 @@ cp -R skills/dnslog-go ~/.codex/skills/dnslog-go
 
 之后可以通过 `$dnslog-go` 显式调用，也可以让 Agent 在处理 DNSlog-GO 任务时自动选择它。
 
-# 7. Agent 接入
-
-把下面的提示词整段复制发给你的 Agent（Codex、Claude Code、Cursor 等），它会自动安装 CLI 和 Skill，并引导你在本地完成 token 配置。token 始终留在你自己的终端里，不会进入对话内容。
-
-````text
-帮我接入 DNSlog-GO：安装 dnslog-cli 与 dnslog-go Agent Skill，并引导我完成 token 配置。按下面步骤执行。
-
-1. 安装 CLI，按优先级任选一种：
-   - 如果有 Go 环境：go install github.com/lanyi1998/DNSlog-GO/cmd/dnslog-cli@latest，并确认 $(go env GOPATH)/bin 在 PATH 中。
-   - 如果没有 Go 环境：从 https://github.com/lanyi1998/DNSlog-GO/releases 下载对应系统的 dnslog-cli-macos.zip / dnslog-cli-macos-arm64.zip / dnslog-cli-linux.zip / dnslog-cli-windows.zip，解压得到 dnslog-cli（Windows 为 dnslog-cli.exe），放入 PATH 中的目录。
-   - 如果以上都不行：clone https://github.com/lanyi1998/DNSlog-GO ，执行 make build-cli，使用 ./build/dnslog-cli。
-   安装完成后执行 dnslog-cli help 确认命令可用。
-
-2. 安装 Skill：把仓库里的 skills/dnslog-go 目录复制到你的 skill 目录，例如 Codex 为 ~/.codex/skills/dnslog-go，Claude Code 为 ~/.claude/skills/dnslog-go，需要包含 SKILL.md 和 agents/ 子目录。如果已经在源码仓库中，直接 cp -R skills/dnslog-go <skill 目录>/dnslog-go。
-
-3. 引导我配置凭据。不要让我把 token 粘贴到对话里，也不要读取、打印或总结 token 和配置文件内容：
-   - 先问我 DNSlog-GO 的服务地址（例如 http://1.1.1.1:8000）和 token。
-   - 让我自己在终端执行：dnslog-cli config set --url "<服务地址>" --token "<TOKEN>"；或者让我自己设置环境变量 DNSLOG_BASE_URL 与 DNSLOG_TOKEN（优先级高于配置文件）。
-   - 我说配置完成后，你执行一次 dnslog-cli verify-token，把返回的子域名告诉我。
-
-4. 最后给一份简短总结：CLI 的安装路径、Skill 的安装路径、当前生效的配置来源（环境变量还是配置文件，不要显示 token 值），以及一条示例用法，例如 dnslog-cli random-domain。
-````
-
-Agent 完成接入后，你可以直接说「用 $dnslog-go 生成一个 DNS 回连域名并等待回显」，它会调用 CLI 完成生成域名、轮询 DNS/HTTP 回显、清理记录等操作。
-
-# 8. Golang SDK
+# 8.Golang SDK
 
 ```golang
 package main
