@@ -11,6 +11,7 @@ DNSLog-GO 是一款golang编写的监控 DNS 解析记录的工具。
 - WEB界面 或者 API 模式
 - 多账号，可供多人使用。或者工具扫描和人工测试，数据互不干扰
 - 支持通过置DNA A记录，用于临时测试或者ns服务自解析
+- 支持 MCP（Streamable HTTP），可被 Claude Code / Cursor 等客户端直接接入
 
 演示截图:
 
@@ -70,6 +71,50 @@ Dns:
 ```
 
 # 4.Agent 接入
+
+DNSlog-GO 提供两种 Agent 接入方式：**MCP 接入**（直接调用服务端的 MCP 端点，无需本地安装）与 **Skill 接入**（本地 CLI + Agent Skill）。
+
+## 4.1 MCP 接入
+
+服务端提供 MCP Streamable HTTP 端点 `/mcp`，鉴权方式与 REST API 相同（请求头 `token: your_token`，或 `Authorization: Bearer your_token`）。
+
+客户端配置示例（Claude Code / Cursor 等支持 Streamable HTTP 的 MCP 客户端）：
+
+```json
+{
+  "mcpServers": {
+    "dnslog-go": {
+      "type": "http",
+      "url": "http://your-server:8000/mcp",
+      "headers": {
+        "token": "your_token"
+      }
+    }
+  }
+}
+```
+
+可用工具：
+
+| 工具 | 说明 |
+| --- | --- |
+| `verify_token` | 校验 token，返回专属子域名 |
+| `random_subdomain` | 生成随机子域名及对应 HTTP 路径（可选 `length`，范围 1–63，默认 8） |
+| `get_dns_data` | 获取记录（可选 `type`、`limit`） |
+| `get_dns_data_clear` | 获取并清空记录 |
+| `clean` | 清空记录 |
+| `verify_dns` | 验证子域名是否有记录（可选 `type`、`query`） |
+| `verify_http` | 验证 HTTP 路径是否被访问 |
+| `bulk_verify_dns` | 批量验证子域名（`queries`） |
+| `bulk_verify_http` | 批量验证 HTTP 路径 |
+| `wait_for_record` | 轮询等待回连（`query`、`type`、`timeout_seconds`、`interval_ms`，轮询间隔最短 100 毫秒，默认 500 毫秒） |
+| `set_a_record` | 设置 A 记录（全局生效，不按 token 隔离） |
+| `set_txt_record` | 设置 TXT 记录（全局生效，不按 token 隔离） |
+| `query_ip` | IP 归属地查询 |
+
+完整请求/响应格式参见 [API.md](API.md)。
+
+## 4.2 Skill 接入
 
 把下面的提示词整段复制发给你的 Agent（Codex、Claude Code、Cursor 等），它会自动安装 CLI 和 Skill，并引导你在本地完成 token 配置。token 始终留在你自己的终端里，不会进入对话内容。
 
