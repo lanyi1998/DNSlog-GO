@@ -317,7 +317,7 @@
 | 工具 | 说明 |
 | --- | --- |
 | `verify_token` | 校验 token，返回专属子域名 |
-| `random_subdomain` | 生成随机子域名及对应 HTTP 路径（可选 `length`） |
+| `random_subdomain` | 生成随机子域名及对应 HTTP 路径（可选 `length`，范围 1–63，默认 8） |
 | `get_dns_data` | 获取记录（可选 `type`、`limit`） |
 | `get_dns_data_clear` | 获取并清空记录 |
 | `clean` | 清空记录 |
@@ -325,7 +325,7 @@
 | `verify_http` | 验证 HTTP 路径是否被访问 |
 | `bulk_verify_dns` | 批量验证（`queries`） |
 | `bulk_verify_http` | 批量验证 HTTP 路径 |
-| `wait_for_record` | 轮询等待回连（`query`、`type`、`timeout_seconds`、`interval_ms`） |
+| `wait_for_record` | 轮询等待回连（`query`、`type`、`timeout_seconds`、`interval_ms`，轮询间隔最短 100 毫秒，默认 500 毫秒） |
 | `set_a_record` | 设置 A 记录（全局生效，不按 token 隔离） |
 | `set_txt_record` | 设置 TXT 记录（全局生效，不按 token 隔离） |
 | `query_ip` | IP 归属地查询 |

@@ -2,14 +2,18 @@ package mcpserver
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"math/rand"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/lanyi1998/DNSlog-GO/internal/middleware"
 	"github.com/lanyi1998/DNSlog-GO/internal/model"
 	"github.com/lanyi1998/DNSlog-GO/internal/service"
+	"github.com/lanyi1998/DNSlog-GO/internal/subdomain"
+	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -25,25 +29,32 @@ const (
 func NewHandler() http.Handler {
 	server := mcp.NewServer(&mcp.Implementation{Name: "dnslog-go", Version: "1.0.0"}, nil)
 	registerTools(server)
-	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil)
+	const sessionTimeout = 30 * time.Minute
+	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
+		&mcp.StreamableHTTPOptions{SessionTimeout: sessionTimeout})
+	secured := auth.RequireBearerToken(func(_ context.Context, t string, req *http.Request) (*auth.TokenInfo, error) {
+		if t != middleware.RequestToken(req.Header) || service.ValidateToken(t) != nil {
+			return nil, auth.ErrInvalidToken
+		}
+		return &auth.TokenInfo{
+			UserID:     fmt.Sprintf("%x", sha256.Sum256([]byte(t))),
+			Expiration: time.Now().Add(sessionTimeout),
+		}, nil
+	}, nil)(handler)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if t := r.Header.Get("token"); t != "" {
+			r.Header.Set("Authorization", "Bearer "+t)
+		}
+		secured.ServeHTTP(w, r)
+	})
 }
 
-// token 从请求头 token 或 Authorization: Bearer 中提取并校验 token
 func token(request *mcp.CallToolRequest) (string, error) {
 	if request == nil || request.Extra == nil {
 		return "", service.ErrInvalidToken
 	}
-	t := request.Extra.Header.Get("token")
-	if t == "" {
-		auth := request.Extra.Header.Get("Authorization")
-		if strings.HasPrefix(strings.ToLower(auth), "bearer ") {
-			t = strings.TrimSpace(auth[7:])
-		}
-	}
-	if err := service.ValidateToken(t); err != nil {
-		return "", err
-	}
-	return t, nil
+	t := middleware.RequestToken(request.Extra.Header)
+	return t, service.ValidateToken(t)
 }
 
 type record struct {
@@ -120,7 +131,7 @@ type emptyInput struct{}
 // --- 工具输入/输出 ---
 
 type randomSubdomainInput struct {
-	Length int `json:"length,omitempty" jsonschema:"random subdomain prefix length, default 8"`
+	Length *int `json:"length,omitempty" jsonschema:"random subdomain prefix length (1-63), default 8"`
 }
 
 type randomSubdomainOutput struct {
@@ -130,7 +141,6 @@ type randomSubdomainOutput struct {
 
 type verifyTokenOutput struct {
 	Subdomain string `json:"subdomain"`
-	Token     string `json:"token"`
 }
 
 type listInput struct {
@@ -188,7 +198,15 @@ type waitInput struct {
 	Query          string `json:"query" jsonschema:"full subdomain or http path to wait for"`
 	Type           string `json:"type,omitempty" jsonschema:"filter by record type: DNS/HTTP/LDAP/RMI"`
 	TimeoutSeconds int    `json:"timeout_seconds,omitempty" jsonschema:"timeout in seconds, default 10, max 60"`
-	IntervalMS     int    `json:"interval_ms,omitempty" jsonschema:"poll interval in milliseconds, default 500"`
+	IntervalMS     int    `json:"interval_ms,omitempty" jsonschema:"poll interval in milliseconds, minimum 100, default 500"`
+}
+
+func pollInterval(ms int) time.Duration {
+	if ms <= 0 {
+		return 500 * time.Millisecond
+	}
+	// 超过最长等待时间的轮询无需触发，避免转换为纳秒时溢出。
+	return time.Duration(min(max(ms, 100), (maxWaitTimeout+1)*1000)) * time.Millisecond
 }
 
 type waitOutput struct {
@@ -206,7 +224,7 @@ func registerTools(s *mcp.Server) {
 		if err != nil {
 			return nil, verifyTokenOutput{}, err
 		}
-		return nil, verifyTokenOutput{Subdomain: service.Subdomain(t), Token: t}, nil
+		return nil, verifyTokenOutput{Subdomain: service.Subdomain(t)}, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -217,12 +235,12 @@ func registerTools(s *mcp.Server) {
 		if err != nil {
 			return nil, randomSubdomainOutput{}, err
 		}
-		length := in.Length
-		if length <= 0 {
-			length = 8
-		}
-		if length > 64 {
-			length = 64
+		length := subdomain.DefaultLength
+		if in.Length != nil {
+			length = *in.Length
+			if err := subdomain.ValidateLength(length); err != nil {
+				return nil, randomSubdomainOutput{}, err
+			}
 		}
 		prefix := service.Subdomain(t)
 		label := strings.Split(prefix, ".")[0]
@@ -358,13 +376,9 @@ func registerTools(s *mcp.Server) {
 		if timeout > maxWaitTimeout {
 			timeout = maxWaitTimeout
 		}
-		interval := time.Duration(in.IntervalMS) * time.Millisecond
-		if interval <= 0 {
-			interval = 500 * time.Millisecond
-		}
 		timer := time.NewTimer(time.Duration(timeout) * time.Second)
 		defer timer.Stop()
-		ticker := time.NewTicker(interval)
+		ticker := time.NewTicker(pollInterval(in.IntervalMS))
 		defer ticker.Stop()
 		for {
 			if v := service.FindRecord(t, in.Query, typ); v != nil {

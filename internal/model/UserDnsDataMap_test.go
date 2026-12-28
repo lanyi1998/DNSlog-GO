@@ -83,3 +83,22 @@ func TestConcurrentWritesAndDrainsReturnEveryRecordOnce(t *testing.T) {
 		t.Fatalf("received %d records, want %d", len(seen), writers*perWriter)
 	}
 }
+
+func TestFindReturnsIndependentMatch(t *testing.T) {
+	data := NewDnsDataMap(nil)
+	data.Set("token", DnsInfo{Subdomain: "query", Type: DNS})
+	data.Set("token", DnsInfo{Subdomain: "query", Type: Http})
+	match := data.Find("token", "query", Http)
+	if match == nil || match.Type != Http {
+		t.Fatal("expected HTTP match")
+	}
+	match.Subdomain = "changed"
+	if data.Find("token", "query", Http) == nil {
+		t.Fatal("modifying the result changed stored data")
+	}
+	if allocs := testing.AllocsPerRun(100, func() {
+		data.Find("token", "missing", "")
+	}); allocs != 0 {
+		t.Errorf("miss allocated %v times per lookup", allocs)
+	}
+}

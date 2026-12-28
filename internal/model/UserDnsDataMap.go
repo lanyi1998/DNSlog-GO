@@ -28,12 +28,28 @@ func NewDnsDataMap(conf config.UserConfig) *DnsDataMap {
 	}
 }
 
-func (d *DnsDataMap) Get(token string) []DnsInfo {
+// 已发布的切片只在末尾追加，调用方只读已有元素。
+func (d *DnsDataMap) records(token string) []DnsInfo {
 	value, ok := d.userDnsData.Load(token)
 	if !ok {
 		return []DnsInfo{}
 	}
-	data := value.([]DnsInfo)
+	return value.([]DnsInfo)
+}
+
+func (d *DnsDataMap) Find(token, query string, typ DnsType) *DnsInfo {
+	data := d.records(token)
+	for i := range data {
+		if data[i].Subdomain == query && (typ == "" || data[i].Type == typ) {
+			record := data[i]
+			return &record
+		}
+	}
+	return nil
+}
+
+func (d *DnsDataMap) Get(token string) []DnsInfo {
+	data := d.records(token)
 	result := make([]DnsInfo, len(data))
 	copy(result, data)
 	return result

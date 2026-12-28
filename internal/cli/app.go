@@ -10,11 +10,11 @@ import (
 	"time"
 
 	"github.com/lanyi1998/DNSlog-GO/internal/cliconfig"
+	"github.com/lanyi1998/DNSlog-GO/internal/subdomain"
 	"github.com/lanyi1998/DNSlog-GO/pkg/sdk"
 )
 
 const (
-	defaultRandomLength         = 8
 	defaultVerificationTimeout  = 10 * time.Second
 	defaultVerificationInterval = 500 * time.Millisecond
 )
@@ -362,16 +362,16 @@ func requireArgumentCount(args []string, expected int) error {
 
 func parseRandomLength(args []string) (int, error) {
 	if len(args) == 0 {
-		return defaultRandomLength, nil
+		return subdomain.DefaultLength, nil
 	}
 	if len(args) > 1 {
 		return 0, fmt.Errorf("expected at most one length argument")
 	}
 	length, err := strconv.Atoi(args[0])
-	if err != nil || length < 1 || length > 63 {
+	if err != nil {
 		return 0, fmt.Errorf("length must be an integer between 1 and 63")
 	}
-	return length, nil
+	return length, subdomain.ValidateLength(length)
 }
 
 func parseVerificationOptions(args []string) (verificationOptions, error) {

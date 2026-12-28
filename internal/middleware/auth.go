@@ -9,13 +9,7 @@ import (
 
 func AuthMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		token := c.GetHeader("token")
-		if token == "" {
-			auth := c.GetHeader("Authorization")
-			if strings.HasPrefix(strings.ToLower(auth), "bearer ") {
-				token = strings.TrimSpace(auth[7:])
-			}
-		}
+		token := RequestToken(c.Request.Header)
 		_, ok := config.Config.User[token]
 		if token == "" || !ok {
 			c.JSON(http.StatusUnauthorized, gin.H{
@@ -28,4 +22,14 @@ func AuthMiddleware() gin.HandlerFunc {
 		c.Set("token", token)
 		c.Next()
 	}
+}
+func RequestToken(header http.Header) string {
+	if t := header.Get("token"); t != "" {
+		return t
+	}
+	auth := header.Get("Authorization")
+	if strings.HasPrefix(strings.ToLower(auth), "bearer ") {
+		return strings.TrimSpace(auth[7:])
+	}
+	return ""
 }

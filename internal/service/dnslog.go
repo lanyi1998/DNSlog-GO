@@ -41,13 +41,7 @@ func Clean(token string) {
 
 // FindRecord 查找命中记录, typ 为空表示不限制类型
 func FindRecord(token, query string, typ model.DnsType) *model.DnsInfo {
-	for _, v := range model.UserDnsDataMap.Get(token) {
-		if v.Subdomain == query && (typ == "" || v.Type == typ) {
-			record := v
-			return &record
-		}
-	}
-	return nil
+	return model.UserDnsDataMap.Find(token, query, typ)
 }
 
 func VerifyDns(token, query string) *model.DnsInfo {
