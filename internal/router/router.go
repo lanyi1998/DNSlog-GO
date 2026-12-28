@@ -5,6 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/lanyi1998/DNSlog-GO/internal/config"
 	"github.com/lanyi1998/DNSlog-GO/internal/handler"
+	"github.com/lanyi1998/DNSlog-GO/internal/mcpserver"
 	"github.com/lanyi1998/DNSlog-GO/internal/middleware"
 	"html/template"
 	"io/fs"
@@ -53,6 +54,9 @@ func SetupRouter() *gin.Engine {
 		authApi.Any("/setARecord", handler.SetARecord)
 		authApi.Any("/setTXTRecord", handler.SetTXTRecord)
 	}
+
+	// MCP Streamable HTTP 端点
+	r.Any("/mcp", middleware.AuthMiddleware(), gin.WrapH(mcpserver.NewHandler()))
 
 	r.NoRoute(handler.NoRoute)
 	return r
