@@ -4,7 +4,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/lanyi1998/DNSlog-GO/internal/model"
+	"github.com/lanyi1998/DNSlog-GO/internal/service"
 )
 
 type VerifyHttpReq struct {
@@ -20,21 +20,18 @@ func VerifyHttp(c *gin.Context) {
 		})
 		return
 	}
-	token := c.GetString("token")
-	for _, v := range model.UserDnsDataMap.Get(token) {
-		if v.Subdomain == req.Query && v.Type == model.Http {
-			c.JSON(http.StatusOK, Response{
-				Code: http.StatusOK,
-				Msg:  SUCCESS,
-				Data: map[string]interface{}{
-					"subdomain": v.Subdomain,
-					"ipaddress": v.Ipaddress,
-					"time":      v.Time,
-					"type":      v.Type,
-				},
-			})
-			return
-		}
+	if v := service.VerifyHttp(c.GetString("token"), req.Query); v != nil {
+		c.JSON(http.StatusOK, Response{
+			Code: http.StatusOK,
+			Msg:  SUCCESS,
+			Data: map[string]interface{}{
+				"subdomain": v.Subdomain,
+				"ipaddress": v.Ipaddress,
+				"time":      v.Time,
+				"type":      v.Type,
+			},
+		})
+		return
 	}
 	c.JSON(http.StatusOK, Response{
 		Code: http.StatusOK,
@@ -55,18 +52,9 @@ func BulkVerifyHttp(c *gin.Context) {
 		})
 		return
 	}
-	token := c.GetString("token")
-	var respData []string
-	for _, v := range model.UserDnsDataMap.Get(token) {
-		for _, s := range req.Query {
-			if v.Subdomain == s && v.Type == model.Http {
-				respData = append(respData, s)
-			}
-		}
-	}
 	c.JSON(http.StatusOK, Response{
 		Code: http.StatusOK,
 		Msg:  SUCCESS,
-		Data: respData,
+		Data: service.BulkVerifyHttp(c.GetString("token"), req.Query),
 	})
 }

@@ -1,9 +1,10 @@
 package handler
 
 import (
-	"github.com/gin-gonic/gin"
-	"github.com/lanyi1998/DNSlog-GO/internal/config"
 	"net/http"
+
+	"github.com/gin-gonic/gin"
+	"github.com/lanyi1998/DNSlog-GO/internal/service"
 )
 
 type VerifyTokenReq struct {
@@ -27,8 +28,7 @@ func VerifyToken(c *gin.Context) {
 		})
 		return
 	}
-	_, ok := config.Config.User[req.Token]
-	if !ok {
+	if err := service.ValidateToken(req.Token); err != nil {
 		c.JSON(http.StatusOK, Response{
 			Code: http.StatusUnauthorized,
 			Msg:  "Invalid token",
@@ -39,7 +39,7 @@ func VerifyToken(c *gin.Context) {
 		Code: http.StatusOK,
 		Msg:  SUCCESS,
 		Data: gin.H{
-			"subdomain": config.Config.User[req.Token] + "." + config.Config.Dns.Domain,
+			"subdomain": service.Subdomain(req.Token),
 			"token":     req.Token,
 		},
 	})

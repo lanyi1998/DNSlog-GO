@@ -30,10 +30,13 @@ func NewDnsDataMap(conf config.UserConfig) *DnsDataMap {
 
 func (d *DnsDataMap) Get(token string) []DnsInfo {
 	value, ok := d.userDnsData.Load(token)
-	if ok {
-		return value.([]DnsInfo)
+	if !ok {
+		return []DnsInfo{}
 	}
-	return []DnsInfo{}
+	data := value.([]DnsInfo)
+	result := make([]DnsInfo, len(data))
+	copy(result, data)
+	return result
 }
 
 func (d *DnsDataMap) Set(token string, data DnsInfo) {

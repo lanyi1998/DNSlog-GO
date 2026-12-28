@@ -4,8 +4,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/lanyi1998/DNSlog-GO/internal/dns"
-	"github.com/lanyi1998/DNSlog-GO/internal/model"
+	"github.com/lanyi1998/DNSlog-GO/internal/service"
 )
 
 // GetDnsData 获取DNS数据
@@ -13,13 +12,13 @@ func GetDnsData(c *gin.Context) {
 	c.JSON(http.StatusOK, Response{
 		Code: http.StatusOK,
 		Msg:  SUCCESS,
-		Data: model.UserDnsDataMap.Get(c.GetString("token")),
+		Data: service.GetDnsData(c.GetString("token")),
 	})
 	return
 }
 
 func GetDnsDataAndClean(c *gin.Context) {
-	data := model.UserDnsDataMap.GetAndClear(c.GetString("token"))
+	data := service.GetDnsDataAndClean(c.GetString("token"))
 	c.JSON(http.StatusOK, Response{
 		Code: http.StatusOK,
 		Msg:  SUCCESS,
@@ -29,7 +28,7 @@ func GetDnsDataAndClean(c *gin.Context) {
 }
 
 func Clean(c *gin.Context) {
-	model.UserDnsDataMap.Clear(c.GetString("token"))
+	service.Clean(c.GetString("token"))
 	c.JSON(http.StatusOK, Response{
 		Code: http.StatusOK,
 		Msg:  SUCCESS,
@@ -50,27 +49,23 @@ func VerifyDns(c *gin.Context) {
 		})
 		return
 	}
-	data := model.UserDnsDataMap.Get(c.GetString("token"))
-	for _, v := range data {
-		if v.Subdomain == req.Query {
-			c.JSON(http.StatusOK, Response{
-				Code: http.StatusOK,
-				Msg:  SUCCESS,
-				Data: map[string]interface{}{
-					"subdomain": v.Subdomain,
-					"ipaddress": v.Ipaddress,
-					"time":      v.Time,
-					"type":      v.Type,
-				},
-			})
-			return
-		}
+	if v := service.VerifyDns(c.GetString("token"), req.Query); v != nil {
+		c.JSON(http.StatusOK, Response{
+			Code: http.StatusOK,
+			Msg:  SUCCESS,
+			Data: map[string]interface{}{
+				"subdomain": v.Subdomain,
+				"ipaddress": v.Ipaddress,
+				"time":      v.Time,
+				"type":      v.Type,
+			},
+		})
+		return
 	}
 	c.JSON(http.StatusOK, Response{
 		Code: http.StatusOK,
 		Msg:  "Not Found",
 	})
-	return
 }
 
 type BulkVerifyDnsReq struct {
@@ -86,24 +81,10 @@ func BulkVerifyDns(c *gin.Context) {
 		})
 		return
 	}
-	data := model.UserDnsDataMap.Get(c.GetString("token"))
-	var verifyData map[string]struct{}
-	verifyData = make(map[string]struct{})
-	for _, s := range req.Subdomain {
-		for _, v := range data {
-			if s == v.Subdomain {
-				verifyData[v.Subdomain] = struct{}{}
-			}
-		}
-	}
-	var dataList []string
-	for key := range verifyData {
-		dataList = append(dataList, key)
-	}
 	c.JSON(http.StatusOK, Response{
 		Code: http.StatusOK,
 		Msg:  SUCCESS,
-		Data: dataList,
+		Data: service.BulkVerifyDns(c.GetString("token"), req.Subdomain),
 	})
 	return
 }
@@ -122,7 +103,7 @@ func SetARecord(c *gin.Context) {
 		})
 		return
 	}
-	if err := dns.SetARecord(c.GetString("token"), req.Domain, req.Ip); err != nil {
+	if err := service.SetARecord(c.GetString("token"), req.Domain, req.Ip); err != nil {
 		c.JSON(http.StatusOK, Response{
 			Code: http.StatusInternalServerError,
 			Msg:  err.Error(),
@@ -151,14 +132,13 @@ func SetTXTRecord(c *gin.Context) {
 		})
 		return
 	}
-	if req.Domain == "" || req.Txt == "" {
+	if err := service.SetTXTRecord(c.GetString("token"), req.Domain, req.Txt); err != nil {
 		c.JSON(http.StatusOK, Response{
 			Code: http.StatusBadRequest,
-			Msg:  "Domain and TXT must not be empty",
+			Msg:  err.Error(),
 		})
 		return
 	}
-	dns.SetTXTRecord(c.GetString("token"), req.Domain, req.Txt)
 	c.JSON(http.StatusOK, Response{
 		Code: http.StatusOK,
 		Msg:  SUCCESS,
